@@ -90,21 +90,21 @@ st.set_page_config(page_title="PsicoAI Pro", page_icon="🌿", layout="wide")
 def _resolve_api_key() -> str:
     """
     Lee la API key con esta prioridad:
-    1. st.secrets["GROQ_API_KEY"]  (Streamlit Cloud Secrets — más confiable)
-    2. os.environ["GROQ_API_KEY"]  (variable de entorno alternativa)
+    1. st.secrets["DEEPSEEK_API_KEY"]  (Streamlit Cloud Secrets — más confiable)
+    2. os.environ["DEEPSEEK_API_KEY"]  (variable de entorno alternativa)
     3. settings.json               (clave guardada manualmente por el usuario)
     Retorna la primera que tenga al menos 10 caracteres.
     """
     # 1. Streamlit Secrets (Streamlit Cloud)
     try:
-        secret_key = st.secrets.get("GROQ_API_KEY", "").strip()
+        secret_key = st.secrets.get("DEEPSEEK_API_KEY", "").strip()
         if len(secret_key) >= 10:
             return secret_key
     except Exception:
         pass
 
     # 2. Variable de entorno
-    env_key = os.environ.get("GROQ_API_KEY", "").strip()
+    env_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if len(env_key) >= 10:
         return env_key
 
@@ -141,12 +141,10 @@ if "bot" not in st.session_state:
             st.error(f"Error critico al iniciar: {e}")
             st.stop()
 
-# Siempre sincronizar la api_key y la lista de modelos del bot con la sesión
+# Siempre sincronizar la API key del bot con la sesión
 if "bot" in st.session_state:
     if st.session_state.bot.api_key != st.session_state.api_key:
         st.session_state.bot.api_key = st.session_state.api_key
-    # Forzar el uso de modelos actualizados en caso de que la instancia esté en caché en Streamlit Cloud
-    st.session_state.bot.models = ["groq/compound", "groq/compound-mini", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
 
 
 if "chat_history" not in st.session_state:
@@ -255,20 +253,20 @@ else:
     # 1. Selectores y Parámetros
     st.sidebar.markdown("---")
 
-    # ── INDICADOR DE ESTADO DE CONEXIÓN GROQ ─────────────────
+    # ── ESTADO DE CONFIGURACIÓN DEEPSEEK ─────────────────────
     api_key_actual = st.session_state.api_key or ""
     if api_key_actual and len(api_key_actual.strip()) >= 10:
         st.sidebar.markdown(
             "<div style='background:#0d2010; border:1px solid #4cd137; border-radius:8px; "
             "padding:8px 12px; margin-bottom:8px; font-size:13px; color:#4cd137;'>"
-            "✅ <strong>Groq API:</strong> Conectado</div>",
+            "✅ <strong>DeepSeek API:</strong> Clave configurada (se verifica al enviar)</div>",
             unsafe_allow_html=True
         )
     else:
         st.sidebar.markdown(
             "<div style='background:#2a1010; border:1px solid #e84118; border-radius:8px; "
             "padding:8px 12px; margin-bottom:8px; font-size:13px; color:#ff6b6b;'>"
-            "❌ <strong>Groq API:</strong> Sin clave configurada — el chat no funcionará.<br>"
+            "❌ <strong>DeepSeek API:</strong> Sin clave configurada — el chat no funcionará.<br>"
             "<span style='font-size:11px;'>👇 Configura tu clave abajo.</span></div>",
             unsafe_allow_html=True
         )
@@ -379,7 +377,7 @@ else:
     # 4. Configurar API Key Expandible
     st.sidebar.markdown("---")
     with st.sidebar.expander("🔑 Configuración de API Key"):
-        new_key = st.text_input("Groq API Key", value=st.session_state.api_key, type="password")
+        new_key = st.text_input("DeepSeek API Key", value=st.session_state.api_key, type="password")
         if st.button("Guardar Clave", use_container_width=True):
             st.session_state.api_key = new_key
             st.session_state.bot.api_key = new_key
@@ -539,7 +537,7 @@ else:
                     try:
                         prompt_abierto = build_open_analysis_prompt(resultado, respuestas_con_contenido)
                         if prompt_abierto:
-                            raw_resp = st.session_state.bot._call_groq(
+                            raw_resp = st.session_state.bot._call_deepseek(
                                 messages=[
                                     {
                                         "role": "system",

@@ -1,12 +1,12 @@
 """
 psychologist.py — Motor de IA para PsicoAI Pro
-Usa Groq API con RAG profundo de libros y perfil acumulativo del paciente.
+Usa DeepSeek API con RAG profundo de libros y perfil acumulativo del paciente.
 
 Instalacion:
     pip install requests pdfplumber edge-tts
 
 API Key:
-    El usuario configura su propia clave de Groq en el primer inicio de la aplicacion.
+    El usuario configura su propia clave de DeepSeek en el primer inicio de la aplicacion.
 """
 
 import os
@@ -383,7 +383,7 @@ class PsychologistBot:
         self.profile = PatientProfile()
 
         # API key provista por el usuario o entorno
-        self.api_key = api_key or os.environ.get("GROQ_API_KEY", "")
+        self.api_key = api_key or os.environ.get("DEEPSEEK_API_KEY", "")
         self.conversation_history = []
         self.approach = "Terapia Cognitivo-Conductual (TCC)"
         self.emotions = {
@@ -393,7 +393,7 @@ class PsychologistBot:
             "ira": 10,
             "alegria": 15,
         }
-        self.models = ["groq/compound", "groq/compound-mini", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+        self.models = [os.environ.get("DEEPSEEK_MODEL", "deepseek-flash").strip() or "deepseek-flash"]
 
     def set_approach(self, approach: str):
         self.approach = approach
@@ -463,14 +463,14 @@ class PsychologistBot:
                 return True
         return False
 
-    def _call_groq(self, messages: list) -> str:
-        """Realiza la llamada HTTP a Groq con reintentos y rotacion de modelos.
+    def _call_deepseek(self, messages: list) -> str:
+        """Realiza la llamada HTTP a DeepSeek con reintentos.
         Regresa el contenido del LLM o una cadena especial '__ERROR__:<codigo>:<detalle>'
         para permitir mensajes de error informativos al usuario.
         """
         import requests
         if not self.api_key or len(self.api_key.strip()) < 10:
-            print("[Groq] No hay API key configurada.")
+            print("[DeepSeek] No hay API key configurada.")
             return "__ERROR__:NO_KEY:Sin clave de API"
 
         backoff_delays = [0, 2, 4]
@@ -481,13 +481,13 @@ class PsychologistBot:
                     time.sleep(delay)
                 try:
                     res = requests.post(
-                        "https://api.groq.com/openai/v1/chat/completions",
+                        "https://api.deepseek.com/chat/completions",
                         headers={"Authorization": f"Bearer {self.api_key}"},
                         json={
                             "model": model,
                             "messages": messages,
                             "temperature": 0.7,
-                            "max_tokens": 1024,
+                            "max_tokens": 2048,
                             "response_format": {"type": "json_object"}
                         },
                         timeout=45
@@ -495,31 +495,34 @@ class PsychologistBot:
                     if res.status_code == 200:
                         return res.json()['choices'][0]['message']['content']
                     elif res.status_code == 401:
-                        print(f"[Groq 401] Clave de API inválida o expirada.")
+                        print("[DeepSeek 401] Clave de API inválida o expirada.")
                         return "__ERROR__:401:Clave de API inválida o expirada"
                     elif res.status_code == 429:
-                        print(f"[Groq 429] {model} saturado, reintentando...")
-                        last_error = "__ERROR__:429:Límite de uso alcanzado (rate limit)"
+                        print(f"[DeepSeek 429] {model} ocupado, reintentando...")
+                        last_error = "__ERROR__:429:Límite temporal de solicitudes alcanzado"
                         continue
+                    elif res.status_code == 402:
+                        print("[DeepSeek 402] Saldo insuficiente o facturación no habilitada.")
+                        return "__ERROR__:402:Saldo insuficiente en DeepSeek"
                     elif res.status_code == 413:
-                        print(f"[Groq 413] Prompt muy grande para {model}.")
+                        print(f"[DeepSeek 413] Prompt demasiado grande para {model}.")
                         last_error = "__ERROR__:413:Mensaje demasiado largo"
                         break
                     elif res.status_code == 503:
-                        print(f"[Groq 503] Servidor no disponible para {model}.")
-                        last_error = "__ERROR__:503:Servicio de Groq no disponible temporalmente"
+                        print(f"[DeepSeek 503] Servidor no disponible para {model}.")
+                        last_error = "__ERROR__:503:Servicio de DeepSeek no disponible temporalmente"
                         break
                     else:
                         detail = res.text[:200] if res.text else "sin detalle"
-                        print(f"[Groq Err] {res.status_code}: {detail}")
+                        print(f"[DeepSeek Err] {res.status_code}: {detail}")
                         last_error = f"__ERROR__:{res.status_code}:{detail}"
                         break
                 except requests.exceptions.Timeout:
-                    print(f"[Groq Timeout] {model}")
+                    print(f"[DeepSeek Timeout] {model}")
                     last_error = "__ERROR__:TIMEOUT:Tiempo de espera agotado"
                     break
                 except Exception as e:
-                    print(f"[Groq Conn Err] {model}: {e}")
+                    print(f"[DeepSeek Conn Err] {model}: {e}")
                     last_error = f"__ERROR__:CONN:{str(e)[:100]}"
                     break
         return last_error or ""
@@ -547,10 +550,10 @@ class PsychologistBot:
         if not self.api_key or len(self.api_key.strip()) < 10:
             return self._error_response(
                 "⚙️ **Sin API Key configurada.** Ve a la sección '🔑 Configuración de API Key' "
-                "en el panel lateral e ingresa tu clave de Groq para activar la IA."
+                "en el panel lateral e ingresa tu clave de DeepSeek para activar la IA."
             )
 
-        raw = self._call_groq(messages)
+        raw = self._call_deepseek(messages)
 
         # Interpretar códigos de error detallados
         if not raw or raw.startswith("__ERROR__"):
@@ -558,30 +561,32 @@ class PsychologistBot:
                 parts = raw.split(":", 2)
                 code = parts[1] if len(parts) > 1 else "?"
                 if code == "NO_KEY":
-                    msg = "⚙️ **Sin API Key.** Configura tu clave de Groq en el panel lateral."
+                    msg = "⚙️ **Sin API Key.** Configura tu clave de DeepSeek en el panel lateral."
                 elif code == "401":
                     msg = ("🔑 **API Key inválida o expirada.** "
-                           "Ve a [console.groq.com/keys](https://console.groq.com/keys), "
-                           "genera una nueva clave y actualízala en Configuración.")
+                           "Ve al panel de API de DeepSeek, genera una clave nueva y actualízala en Configuración. "
+                           )
                 elif code == "429":
-                    msg = ("⏳ **Límite de uso alcanzado en Groq.** "
-                           "Espera unos minutos y vuelve a intentarlo. "
-                           "Si es frecuente, considera actualizar tu plan en console.groq.com.")
+                    msg = ("⏳ **DeepSeek está recibiendo demasiadas solicitudes.** "
+                           "Espera un momento y vuelve a intentarlo.")
+                elif code == "402":
+                    msg = ("💳 **DeepSeek rechazó la solicitud por saldo insuficiente o facturación.** "
+                           "Revisa el saldo y el estado de facturación de tu cuenta en DeepSeek Platform.")
                 elif code == "503":
-                    msg = ("🔧 **El servidor de Groq no está disponible en este momento.** "
+                    msg = ("🔧 **El servidor de DeepSeek no está disponible en este momento.** "
                            "Espera unos minutos y vuelve a intentarlo.")
                 elif code == "TIMEOUT":
                     msg = ("⌛ **Tiempo de espera agotado.** "
-                           "La conexión con Groq tardó demasiado. Intenta de nuevo en un momento.")
+                           "La conexión con DeepSeek tardó demasiado. Intenta de nuevo en un momento.")
                 elif code == "413":
                     msg = ("📏 **El mensaje es demasiado largo.** "
                            "Intenta con un mensaje más corto.")
                 else:
-                    msg = (f"⚠️ **Error de conexión con Groq (código {code}).** "
-                           "Verifica tu API key y conexión a internet.")
+                    msg = (f"⚠️ **Error de DeepSeek (código {code}).** "
+                           "Revisa el detalle del error y la configuración de tu API key.")
             else:
                 msg = ("🔌 **No se pudo conectar con el servidor de IA.** "
-                       "Verifica que tu API key de Groq sea válida en el panel lateral.")
+                       "Verifica que tu API key de DeepSeek sea válida en el panel lateral.")
             return self._error_response(msg)
 
         parsed = self._parse_response(raw, fragments)

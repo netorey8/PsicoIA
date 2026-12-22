@@ -92,7 +92,7 @@ class ConsentFrame(ctk.CTkFrame):
 class ApiKeyDialog(ctk.CTkToplevel):
     def __init__(self, parent, current_key, on_save):
         super().__init__(parent)
-        self.title("Configuración de Groq API Key")
+        self.title("Configuración de DeepSeek API Key")
         self.geometry("450x200")
         self.transient(parent)
         self.grab_set()
@@ -100,9 +100,9 @@ class ApiKeyDialog(ctk.CTkToplevel):
         self.resizable(False, False)
         self.on_save = on_save
         
-        ctk.CTkLabel(self, text="Clave de API de Groq", font=("Segoe UI", 14, "bold"), text_color="#7fa99b").pack(pady=15)
+        ctk.CTkLabel(self, text="Clave de API de DeepSeek", font=("Segoe UI", 14, "bold"), text_color="#7fa99b").pack(pady=15)
         
-        self.api_entry = ctk.CTkEntry(self, width=380, placeholder_text="gsk_...", show="*", font=("Segoe UI", 11), fg_color="#222b31", border_color="#2c353d", border_width=1, height=32)
+        self.api_entry = ctk.CTkEntry(self, width=380, placeholder_text="sk-...", show="*", font=("Segoe UI", 11), fg_color="#222b31", border_color="#2c353d", border_width=1, height=32)
         self.api_entry.pack(pady=10)
         if current_key:
             self.api_entry.insert(0, current_key)
@@ -153,7 +153,7 @@ class PrivacyDialog(ctk.CTkToplevel):
             "Esta aplicación no registra conversaciones en archivos de texto, bases de datos o logs en el disco local de su computadora. "
             "Cualquier análisis realizado por el asistente (como temas o patrones emocionales) permanece únicamente en la memoria RAM temporal de su computadora durante el transcurso de la sesión activa.\n\n"
             "2. PROCESAMIENTO DE IA\n"
-            "Para generar las respuestas, las conversaciones son enviadas a través de una conexión HTTPS segura a la API externa de Groq (usando modelos abiertos Llama/Qwen). No se comparte información personal que no sea la que usted ingrese en la caja de diálogo.\n\n"
+            "Para generar las respuestas, las conversaciones son enviadas a través de una conexión HTTPS segura a la API externa de DeepSeek. No se comparte información personal que no sea la que usted ingrese en la caja de diálogo.\n\n"
             "3. CONTROL DEL USUARIO\n"
             "Usted puede reiniciar el historial por completo en cualquier momento usando el botón 'Nueva Sesión'. Además, si lo desea, puede desactivar el guardado del perfil temporal desmarcando la casilla 'Guardar perfil de sesión' en la barra superior. Esto evitará que la IA acumule memoria conductual entre mensajes.\n\n"
             "4. CARGA DE LIBROS\n"
@@ -688,11 +688,10 @@ class App(ctk.CTk):
                     api_key = data.get("api_key", "")
             except Exception:
                 pass
+
+        # La clave nueva del entorno debe prevalecer sobre una clave de Groq guardada antes.
+        api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip() or api_key
                 
-        # If there's no API key in settings, use the default hardcoded one
-        if not api_key:
-            api_key = DEFAULT_API_KEY
-            
         if not consent_granted:
             self.consent_frame = ConsentFrame(self, on_accept=self.accept_consent, on_decline=self.decline_consent)
             self.consent_frame.pack(fill="both", expand=True)
@@ -702,7 +701,7 @@ class App(ctk.CTk):
  
     def accept_consent(self):
         settings_path = get_settings_path()
-        api_key = DEFAULT_API_KEY
+        api_key = os.environ.get("DEEPSEEK_API_KEY", "")
         try:
             with open(settings_path, "w", encoding="utf-8") as f:
                 json.dump({"consent_granted": True, "api_key": api_key}, f)

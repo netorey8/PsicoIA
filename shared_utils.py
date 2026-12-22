@@ -18,7 +18,7 @@ PRIVACY_TERMS_TEXT = (
     "NO ES un psicólogo clínico, no es un terapeuta y no reemplaza la terapia, consulta o tratamiento psicológico o médico humano. "
     "Si usted está experimentando una crisis de salud mental severa o pensamientos de autolesión, por favor busque ayuda profesional presencial de inmediato.\n\n"
     "2. PROCESAMIENTO DE DATOS POR TERCEROS\n"
-    "La aplicación utiliza la API de Groq para procesar las respuestas del chat. Sus mensajes se envían de forma cifrada a través de internet a sus servidores para generar las respuestas. No envíe información de identificación personal altamente sensible.\n\n"
+    "La aplicación utiliza la API de DeepSeek para procesar las respuestas del chat. Sus mensajes se envían de forma cifrada a través de internet a sus servidores para generar las respuestas. No envíe información de identificación personal altamente sensible.\n\n"
     "3. PRIVACIDAD Y REGISTRO LOCAL\n"
     "Esta aplicación no almacena el historial de chat de forma permanente. Las notas clínicas y el perfil conductual temporal se guardan en la memoria únicamente durante su sesión actual. Al presionar 'Nueva Sesión' o cerrar la aplicación, esta información se reiniciará.\n\n"
     "Al continuar, usted declara que comprende estas limitaciones y acepta el uso del servicio bajo estos términos."
@@ -62,7 +62,7 @@ def mask_api_key(key: str) -> str:
     """Muestra solo los últimos 4 caracteres de la API Key para mayor seguridad visual."""
     if not key or len(key) < 8:
         return ""
-    return f"gsk_...{key[-4:]}"
+    return f"••••...{key[-4:]}"
 
 def load_saved_settings() -> dict:
     """Carga configuraciones guardadas de settings.json sin exponer valores nulos."""
